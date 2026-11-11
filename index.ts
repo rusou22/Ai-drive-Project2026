@@ -2,10 +2,13 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { pool, logDatabaseError } from './db';
 import { todoRouter } from './src/apps/todo/todoRouter';
+import { createAiRouter } from './AI_Question/src/apps/ai/aiRouter';
+import { createHistoryReader } from './AI_Question/src/apps/ai/aiModel';
 
 const app = express();
 const port: number = Number(process.env.PORT) || 3000;
 
+app.use('/api/ai', createAiRouter({ listHistory: createHistoryReader(() => pool.connect()) }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(process.cwd(), 'public'), { redirect: false }));
 app.set('view engine', 'ejs');
