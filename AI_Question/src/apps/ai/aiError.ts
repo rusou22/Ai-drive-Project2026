@@ -1,6 +1,10 @@
 const errors = {
   DEMO_DISABLED: [503, '現在AI機能は停止中です。'],
   AI_NOT_CONFIGURED: [503, '現在AI機能を利用できません。'],
+  INVALID_PROMPT: [400, '質問は前後の空白を除いて1〜2,000文字で入力してください。'],
+  AI_FAILED: [502, 'AIの回答を取得できませんでした。保存は行っていません。'],
+  AI_EMPTY_RESPONSE: [502, 'AIの回答を取得できませんでした。保存は行っていません。'],
+  DB_SAVE_FAILED: [500, '保存結果を確認できませんでした。履歴を確認してください。'],
   INVALID_JSON: [400, '送信データを読み取れませんでした。'],
   PAYLOAD_TOO_LARGE: [413, '送信データが大きすぎます。'],
   UNSUPPORTED_MEDIA_TYPE: [415, '対応していない送信形式です。'],
@@ -14,7 +18,7 @@ export type AiErrorCode = keyof typeof errors;
 
 export class AiError extends Error {
   readonly status: number;
-  constructor(readonly code: AiErrorCode, readonly stage: 'request' | 'read' = 'request') {
+  constructor(readonly code: AiErrorCode, readonly stage: 'request' | 'read' | 'ai' | 'save' = 'request') {
     super(errors[code][1]);
     this.status = errors[code][0];
   }

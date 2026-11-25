@@ -1,6 +1,6 @@
 # AI質問アプリ 設計書
 
-作成日：2026-11-11。版：STEP 3採用版、STEP 5実装注記あり。共通処理・DB・履歴APIまで実装／検証済み。画面・生成・保存・公開の設計は後続Stepで実施する。
+作成日：2026-11-11。更新日：2026-11-25。版：STEP 3採用版、STEP 6までの実装注記あり。共通処理・履歴・ローカル模擬保存を実装／検証済み。画面・実AI・公開は後続Step。
 根拠：[承認済み要件](requirements.md)、[現状調査](progress.md)、更新教材第7節。正式WISHとの対応は未確認のまま、採用済みREQを基準とする。
 
 ## 1 構成と責務（DES-AI-001）
@@ -247,3 +247,11 @@ DB取得は親Poolの接続待ち10秒を維持し、短いREAD ONLYトランザ
 適用・確認用のscripts/ai-db.ts、API／Modelテスト、ロールバックする実DB試験、専用プロセスの実アプリ試験をAI_Question内に追加。親の変更はindex.tsのimport2行とRouter登録1行のみ。SDK・共有DB設定・既存画面は変更していない。
 
 期限の確認には、インストール済みpgの実装と[公式Client資料](https://node-postgres.com/apis/client)、[PostgreSQLの接続設定](https://www.postgresql.org/docs/current/runtime-config-client.html)を参照した。現在の型定義にないquery_timeoutは設定オブジェクトで渡し、期限を省略して型エラーを避ける方法は採用しなかった。
+
+## 13 STEP 6の実装注記と更新資料
+
+入力検証→生成→保存→201をControllerへ実装。保存ModelはAI処理が終わってから接続を取得し、短い書込トランザクションでSET LOCALによる期限、パラメーター化INSERT、RETURNING、COMMITを行う。COMMIT確認前に成功を返さず、失敗時は接続を破棄する。DB保存の結果が不明な場合もDB_SAVE_FAILEDの案内を使い、未保存を断定しない。
+
+模擬Serviceはscripts/ai-local-mock.tsからのみ注入する。この専用起動は127.0.0.1にbindし、VERCEL環境やNODE_ENV=productionを拒否する。通常index.tsには模擬生成を接続せず、STEP 7で実Serviceへ切り替える際に模擬の実行経路を取り除く。模擬状態でpush・公開・main統合は行わない。
+
+更新V1資料でSDK名@google/genaiとモデル候補gemini-3.5-flash-liteが判明した。実際の利用可否と採用SDK版はSTEP 7で確認する。V2資料と講師サイトは参考として[更新教材の記録](material-update-20261125.md)へ整理し、現在のV1機能・画面設計を参考例に合わせて変更しない。

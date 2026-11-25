@@ -81,7 +81,7 @@ async function main() {
     assert.equal(history.status, 200);
     assert.equal(history.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await history.json(), { success: true, items: [] });
-    const ask = await fetch(base + '/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const ask = await fetch(base + '/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"prompt":"合成質問"}' });
     assert.equal(ask.status, 503);
     assert.equal((await ask.json()).error.code, 'AI_NOT_CONFIGURED');
     console.log(JSON.stringify({ test: 'enabled app reads real empty DB; ask remains unavailable', passed: true }));

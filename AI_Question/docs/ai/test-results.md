@@ -1,5 +1,38 @@
 # AI質問アプリ 検証結果
 
+## STEP 6 — 2026-11-25の確認
+
+対象：TASK-AI-04。V1 (2)版とV2資料の受領後、進行中の模擬保存を完了。実行先はローカルの127.0.0.1専用ランナーと既存neondb/public。最終verifyでPostgreSQL 18.7を確認。実Gemini・ブラウザー画面・V2実装の成功を意味しない。
+
+| ID | 対象REQ／DES | 期待と操作 | 実測・判定 |
+| --- | --- | --- | --- |
+| S6-VALIDATION | F002／003 | trim後1〜2,000コードポイント。不正12例では生成・保存0回 | 合格。欠落、null、数値、配列、空、各種空白、2,001文字、絵文字超過、NUL、単独サロゲートを400／INVALID_PROMPT。 |
+| S6-BOUNDARY | F002・D001／003・005 | 1文字・日本語2,000文字・絵文字2,000文字を受理しtrimする | 合格。ServiceとModelへ正規化した値が渡り、余分なmodel／createdAt指定は使われない。差し替えによるAPI試験。 |
+| S6-ORDER | F004／002・005 | 生成→保存完了→201、保存待ち中は応答しない | 合格。保存Promiseが未完了の間は応答なし。ModelはINSERT後COMMITしてからDTOを返す。 |
+| S6-FAIL | F004・N007／007 | 空回答・生成失敗・保存失敗は成功にせず、生例外を公開しない | 合格。502／AI_EMPTY_RESPONSE、502／AI_FAILED、500／DB_SAVE_FAILED。空・失敗生成の保存0回、保存失敗は1回のみで再試行なし。応答・ログに試験用秘密マーカーなし。 |
+| S6-PARAMETERS | N002・D001／005・008 | INSERTの質問と回答はSQLパラメーター | 合格。SQL記号・HTMLに見える合成質問が文字列として保存・再取得できた。画面でのXSS確認は未実施。 |
+| S6-REAL-DB | F004・D001・D002／002・005 | 模擬回答を実DBへ保存後201、DB行と履歴DTOが一致 | 合格。合成質問1件で201。id・trim後prompt・固定response・UTC日時がDBとGETで一致。 |
+| S6-RESTART | F005／005 | ランナーを停止・再起動しても同じ履歴を取得できる | 合格。新しいプロセスのGETで同じDTOを取得。ブラウザー再読み込みのT02とは別のAPI試験。 |
+| T04-API | F002／003 | 空白入力400、生成・保存なし | 合格。差し替え試験で両呼出0回、実DB試験で空白POST後の件数に変化なし。 |
+| S6-LOCAL | F010・N005／002・009 | 模擬処理はローカル限定、デモ停止時は生成・保存なし | 合格。専用ランナーは127.0.0.1にbind。VERCEL設定あり／NODE_ENV=productionで模擬生成を拒否。通常index.tsには模擬Serviceを注入していない。 |
+| S6-REGRESSION | N006／001・002 | 既存HTTP・アセット・DB確認・TODO主要CRUDが正常 | 合格。無効／有効の実アプリ検証を再実行。既存TODO一覧は前後で一致。通常アプリの妥当な質問は生成未接続の503。 |
+
+表内REQ／DESの接頭辞はREQ-AI-／DES-AI-を省略。T01（実Gemini成功）は未実施。模擬生成の失敗試験は実SDKの失敗・再試行検証を代替しない。
+
+実行した検証：
+
+```powershell
+npm.cmd run build
+node --import tsx --test AI_Question/tests/ai-api.test.ts AI_Question/tests/ai-model.test.ts AI_Question/tests/ai-service.test.ts
+node --import tsx AI_Question/tests/ai-mock.integration.ts
+node --import tsx AI_Question/tests/ai-app.integration.ts
+node --import tsx AI_Question/scripts/ai-db.ts verify
+```
+
+build成功、追加TS全体のnoEmit型検査成功、自動テスト16件成功／0件失敗。実DBコミット→GET→再起動→GETも成功。UUIDを含む合成質問と固定回答で試験行を特定し、その1件だけを削除した。最終件数はai_qa_logs 0、products 3、todo_tasks 1。試験用TODOも削除し、既存一覧の一致を確認。試験サーバーはすべて終了済み。
+
+DBスキーマ変更、SDK追加、キー登録、実AI呼び出し、GitHubへのpush、Vercel変更、main統合は今回行っていない。更新資料の差分とV2の未達開始条件は[更新教材の記録](material-update-20261125.md)を参照。
+
 ## STEP 5 — 2026-11-11 15:31 JSTまでの確認
 
 対象：TASK-AI-01〜03。ローカルの `feature/ai-app` 作業内容（STEP 5終了時にコミット）。Windows、Node 24系、既存Express／pg。DBは既存接続設定のneondb／public、PostgreSQL 18.6。秘密値は記載しない。

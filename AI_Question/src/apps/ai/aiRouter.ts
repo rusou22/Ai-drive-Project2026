@@ -1,5 +1,5 @@
 import express from 'express';
-import { askUnavailable, historyController } from './aiController';
+import { askController, historyController } from './aiController';
 import { AiError } from './aiError';
 import { aiErrorHandler, demoGate, requestContext, requireJson } from './aiMiddleware';
 import type { AiDependencies } from './aiTypes';
@@ -20,7 +20,7 @@ export function createAiRouter(dependencies: AiDependencies) {
     next(new AiError('METHOD_NOT_ALLOWED'));
   });
   router.post('/ask', requireJson,
-    express.json({ limit: 16_384, strict: true, inflate: false }), askUnavailable);
+    express.json({ limit: 16_384, strict: true, inflate: false }), askController(dependencies));
   router.use((_req, _res, next) => next(new AiError('NOT_FOUND')));
   router.use(aiErrorHandler(dependencies.log ?? ((entry) => console.error('AI API error', entry))));
   return router;

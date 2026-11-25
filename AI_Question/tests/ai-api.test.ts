@@ -101,10 +101,112 @@ test('JSON syntax/size/media boundaries and pending ask never return success', a
     assert.deepEqual(await send('{"prompt":"x"}', 'text/plain'), { status: 415, code: 'UNSUPPORTED_MEDIA_TYPE' });
     assert.deepEqual(await send('{}', 'application/json; charset=utf-16'), { status: 415, code: 'UNSUPPORTED_MEDIA_TYPE' });
     assert.deepEqual(await send(new Uint8Array(gzipSync('{}')), 'application/json', 'gzip'), { status: 415, code: 'UNSUPPORTED_MEDIA_TYPE' });
-    const exact = JSON.stringify({ prompt: 'x'.repeat(16_371) });
+    const exact = JSON.stringify({ prompt: 'x', padding: 'x'.repeat(16_357) });
     assert.equal(Buffer.byteLength(exact), 16_384);
     assert.deepEqual(await send(exact), { status: 503, code: 'AI_NOT_CONFIGURED' });
     assert.deepEqual(await send(exact + ' '), { status: 413, code: 'PAYLOAD_TOO_LARGE' });
-    assert.deepEqual(await send('{}'), { status: 503, code: 'AI_NOT_CONFIGURED' });
+    assert.deepEqual(await send('{}'), { status: 400, code: 'INVALID_PROMPT' });
+  });
+});
+
+test('invalid prompts never generate or save, including Unicode and PostgreSQL boundaries', async () => {
+  let generated = 0;
+  let saved = 0;
+  await serve({ isDemoEnabled: () => true, listHistory: async () => [],
+    generateAnswer: async () => { generated++; return 'answer'; },
+    saveHistory: async () => { saved++; throw new Error('must not save'); } }, async (url) => {
+    const invalid = [{}, { prompt: null }, { prompt: 1 }, { prompt: [] }, [],
+      { prompt: '' }, { prompt: ' \t\n　' }, { prompt: 'x'.repeat(2001) },
+      { prompt: '😀'.repeat(2001) }, { prompt: '\0' }, { prompt: '\uD800' }, { prompt: '\uDC00' }];
+    for (const body of invalid) {
+      const response = await fetch(url + '/api/ai/ask', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, 'INVALID_PROMPT');
+    }
+    assert.equal(generated, 0);
+    assert.equal(saved, 0);
+  });
+});
+
+test('valid 1/2000 codepoints trim correctly and 201 uses the saved DTO', async () => {
+  const calls: string[] = [];
+  const normalized: string[] = [];
+  await serve({ isDemoEnabled: () => true, listHistory: async () => [],
+    generateAnswer: async (prompt) => { calls.push('generate'); normalized.push(prompt); return '  固定回答\n'; },
+    saveHistory: async (prompt, response) => {
+      calls.push('save');
+      assert.equal(response, '固定回答');
+      return { id: normalized.length, prompt, response, createdAt: '2026-11-11T00:00:00.000Z' };
+    } }, async (url) => {
+    for (const prompt of ['x', 'あ'.repeat(2000), '😀'.repeat(2000)]) {
+      const response = await fetch(url + '/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: `　 ${prompt}\n`, model: 'ignored', createdAt: 'ignored' }) });
+      assert.equal(response.status, 201);
+      assert.deepEqual(await response.json(), { success: true, item: {
+        id: normalized.length, prompt, response: '固定回答', createdAt: '2026-11-11T00:00:00.000Z',
+      } });
+      assert.equal(normalized.at(-1), prompt);
+    }
+    assert.deepEqual(calls, ['generate', 'save', 'generate', 'save', 'generate', 'save']);
+  });
+});
+
+test('201 is not sent while saving is pending', async () => {
+  let finishSave!: () => void;
+  let notifyStarted!: () => void;
+  const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
+  const saving = new Promise<void>((resolve) => { finishSave = resolve; });
+  await serve({ isDemoEnabled: () => true, listHistory: async () => [], generateAnswer: async () => 'mock',
+    saveHistory: async (prompt, response) => {
+      notifyStarted();
+      await saving;
+      return { id: 1, prompt, response, createdAt: '2026-11-11T00:00:00.000Z' };
+    } }, async (url) => {
+    let responseReceived = false;
+    const request = fetch(url + '/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: '{"prompt":"q"}' }).then((response) => { responseReceived = true; return response; });
+    await started;
+    const premature = responseReceived;
+    finishSave();
+    const response = await request;
+    await response.json();
+    assert.equal(premature, false);
+    assert.equal(response.status, 201);
+  });
+});
+
+test('empty/generation failures never save and failed saves never return success or raw detail', async () => {
+  for (const mode of ['empty', 'throw', 'save-failed']) {
+    const logs: AiDiagnostic[] = [];
+    let saves = 0;
+    await serve({ isDemoEnabled: () => true, listHistory: async () => [], log: (entry) => logs.push(entry),
+      generateAnswer: async () => {
+        if (mode === 'throw') throw new Error('SECRET_TEST_SENTINEL');
+        return mode === 'empty' ? ' \n ' : 'mock';
+      },
+      saveHistory: async () => { saves++; throw new Error('SECRET_TEST_SENTINEL'); } }, async (url) => {
+      const response = await fetch(url + '/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"prompt":"q"}' });
+      assert.equal(response.status, mode === 'save-failed' ? 500 : 502);
+      const body = await response.json();
+      assert.equal(body.success, false);
+      assert.equal('item' in body, false);
+      assert.equal(body.error.code, mode === 'empty' ? 'AI_EMPTY_RESPONSE' : mode === 'throw' ? 'AI_FAILED' : 'DB_SAVE_FAILED');
+      assert.equal(JSON.stringify([body, logs]).includes('SECRET_TEST_SENTINEL'), false);
+      assert.equal(saves, mode === 'save-failed' ? 1 : 0);
+      assert.equal(logs.length, 1);
+    });
+  }
+});
+
+test('disabled gate stops generation and saving too', async () => {
+  let calls = 0;
+  await serve({ isDemoEnabled: () => false, listHistory: async () => { calls++; return []; },
+    generateAnswer: async () => { calls++; return 'mock'; },
+    saveHistory: async () => { calls++; throw new Error('unreachable'); } }, async (url) => {
+    const response = await fetch(url + '/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"prompt":"q"}' });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, 'DEMO_DISABLED');
+    assert.equal(calls, 0);
   });
 });
