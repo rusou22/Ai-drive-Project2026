@@ -1,5 +1,35 @@
 # AI質問アプリ 検証結果
 
+## STEP 7完了 — 2026-11-27
+
+2026-11-27 02:31 JST、実Gemini送信1回。providerStatus=200、appStatus=201、応答3751ms、回答「接続OK」。保存ID32・UTC作成日時2026-11-26T17:31:27.130ZのDTOとDB・履歴GETが完全一致。UUIDで特定した試験行1件を削除し、履歴件数0→0を確認。キー値の出力なし。
+
+`node --import tsx AI_Question/tests/ai-real.integration.ts --run-real` は終了コード0。実回答→保存成功後201→履歴の受入条件を達成。画面・V2・公開は未実施。以下の未完了記録は修正前の経過として保持する。
+
+## STEP 7 — 2026-11-27時点（実通信未完了）
+
+対象：TASK-AI-05。`@google/genai@3.6.1`、教材モデル `gemini-3.5-flash-lite` を採用。通常index.tsへ実Serviceと保存Modelを接続し、STEP 6の模擬生成と専用起動スクリプトを削除した。以下の差し替え試験は実Gemini成功の証拠とは区別する。
+
+| ID | 操作・期待 | 実測・判定 |
+| --- | --- | --- |
+| S7-BUILD | 実SDK追加後のbuildと追加TSの型検査 | 合格。2026-11-26にbuild、scripts/testsを含むnoEmit型検査成功。 |
+| S7-UNIT | API・Model・実SDKの通信差し替え試験 | 合格。21件成功、0件失敗。2026-11-26に再確認。 |
+| S7-REQUEST | 現在の質問のみ、出力1024トークン、候補1件 | 合格。実SDKの送信本文を差し替えFetchで検証。キーをURLへ入れないことも確認。 |
+| S7-RETRY | 429・500・503・通信失敗でも再送しない | 合格。attempts:1を指定、各例の通信は1回。automaticContinuation:falseにより出力上限でも追加送信なし。 |
+| S7-TIMEOUT | 期限到達で中断し、空回答・ブロック・未設定を成功にしない | 合格。試験用短縮期限40msで中断確認。実設定30秒。未設定では通信0回。 |
+| S7-SAVE-ORDER | AI失敗・空回答は未保存、保存完了後だけ201 | 合格。API／Modelの差し替えテストで確認。実GeminiとDBを通した確認は未実施。 |
+| S7-REAL | 実回答→201→DB→履歴の一致、試験行だけ削除 | 未実施。2026-11-27に設定完了の連絡後もAI_Question/.env.localが存在せず、事前チェックで停止。Geminiへの送信0回、試験行作成なし。設定画面を再起動し本人へ再保存を依頼。 |
+
+SDK導入時の既存依存監査で検出したbody-parserとqsを互換範囲で更新（現在body-parser 2.4.0、qs 6.17.1）。導入時のproduction依存監査は0件。導入時に既存HTTP・TODO CRUDの回帰試験も成功した。SDK/APIの実通信・画面・公開・V2は未確認であり、STEP 7全体を完了扱いしない。
+
+本人はAI Studioログインを完了し、無料枠表示を確認済み。保存期間は授業指定なし、今回の試験データは確認後削除との指示を受けた。再開時は次のコマンドで実Geminiへの送信を1回だけ実施し、結果を追記する。
+
+```powershell
+node --import tsx AI_Question/tests/ai-real.integration.ts --run-real
+```
+
+秘密値は出力せず、ローカル設定ファイルはGit/Vercel除外対象。以下のSTEP 6記録に出る模擬スクリプトは当時の実行記録であり、STEP 7で削除済み。
+
 ## STEP 6 — 2026-11-25の確認
 
 対象：TASK-AI-04。V1 (2)版とV2資料の受領後、進行中の模擬保存を完了。実行先はローカルの127.0.0.1専用ランナーと既存neondb/public。最終verifyでPostgreSQL 18.7を確認。実Gemini・ブラウザー画面・V2実装の成功を意味しない。

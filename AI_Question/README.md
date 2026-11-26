@@ -1,7 +1,7 @@
 # AIに質問するWebアプリ
 
 更新教材「20261104 AIに質問するWebアプリ (2).docx」に沿って進める制作物です。
-現在はSTEP 6のローカル模擬回答と保存確認が完了し、STEP 7への移行確認待ちです。各Stepはユーザーの確認を受けて1Stepずつ進めます。新規V2資料も確認済みで、V1の実Gemini接続が開始条件です。
+現在はSTEP 7の実Gemini接続・保存・履歴照合まで完了し、STEP 8への移行確認待ちです。各Stepはユーザーの確認を受けて1Stepずつ進めます。新規V2資料も確認済みで、V1の実Gemini接続が開始条件です。
 
 ## 作業場所
 
@@ -17,7 +17,8 @@
 - 更新教材に追加された「要望書例」を取得済みです。正式なWISH-AI-001〜014のIDは例に含まれていないため、STEP 1では出典付きの仮IDを用いて共通条件と照合しました。
 - 履歴APIと両APIのデモ停止を実装し、Neonにai_qa_logsを追加しました。既存データを維持し、履歴は現在0件です。
 - 入力検証と保存処理を実装し、ローカル専用の固定回答で201・保存・再起動後の履歴一致を確認しました。試験用の1件は削除済みです。
-- 画面・実AI接続・V2実装は後続。SDK追加、Gemini呼び出し、push、公開設定変更は未実施です。
+- `@google/genai@3.6.1` を導入し、実Geminiの生成処理を接続しました。モデルは教材の `gemini-3.5-flash-lite`。実Geminiから「接続OK」を取得し、201・DB・履歴の一致を確認済みです。試験行は削除しました。
+- 画面・V2実装は後続。push、公開設定変更は未実施です。
 
 [Stepごとの達成チェックリストと準備記録](docs/ai/progress.md)
 
@@ -45,24 +46,24 @@ npm.cmd run build
 npm.cmd start
 ```
 
-無効時はPOST `/api/ai/ask` とGET `/api/ai/history` が503／DEMO_DISABLEDです。ローカルで履歴を確認する場合だけ、起動前に同じPowerShellで `$env:AI_DEMO_ENABLED = 'true'` とします。履歴GETは200／success:true／itemsを返します。通常起動の質問POSTは不正入力400、妥当な入力も生成未接続のため503／AI_NOT_CONFIGUREDです。終了後はfalseへ戻してください。`/ai` の画面はSTEP 8で追加予定です。
+無効時はPOST `/api/ai/ask` とGET `/api/ai/history` が503／DEMO_DISABLEDです。ローカルで確認する場合だけ、起動前に同じPowerShellで `$env:AI_DEMO_ENABLED = 'true'` とします。履歴GETは200／success:true／itemsを返します。質問POSTは不正入力400、キー・モデル未設定なら503／AI_NOT_CONFIGUREDです。設定済みの場合は実Geminiを呼び、DB保存の完了後に201を返します。終了後はfalseへ戻してください。`/ai` の画面はSTEP 8で追加予定です。
 
 試験用サーバー3105／3106は確認後に終了済み。ここに記載した起動手順は常駐起動済みという意味ではありません。DBのapplyは適用済みで、繰り返す必要はありません。検証コマンドと適用履歴は検証結果を参照してください。
 
-## STEP 6の模擬保存確認
+## Geminiのローカル設定と実通信確認
 
-次のコマンドは架空の質問1件を実DBへ保存し、サーバー再起動後も取得できることを確認して、その試験用1件だけを削除します。実AIは呼びません。
-
-```powershell
-node --import tsx AI_Question/tests/ai-mock.integration.ts
-```
-
-手動でAPIを確認する場合の専用ランナーは次のとおりです。画面はなく、127.0.0.1:3107のAPIだけを提供します。通常のindex.tsには模擬回答を接続していません。
+親のAI_WEBから次の設定画面を起動し、`http://127.0.0.1:3108` を開きます。AI Studioの無料枠のキーを本人が入力します。キーをチャットや文書へ貼り付けないでください。
 
 ```powershell
-$env:AI_DEMO_ENABLED = 'true'
-$env:PORT = '3107'
-node --import tsx AI_Question/scripts/ai-local-mock.ts
+node AI_Question/scripts/configure-gemini.cjs
 ```
 
-終了はCtrl+C。模擬保存の手動操作は実DBに残るため架空の入力だけを使用し、保存したIDを記録してください。Vercel環境またはNODE_ENV=productionでは起動・模擬生成を拒否します。模擬実装のある状態でpush・公開・main統合はしません。
+設定画面は `AI_Question/.env.local` に `GEMINI_API_KEY` と `GEMINI_MODEL` を保存します。Git／Vercelの除外対象で、既存ファイルは上書きしません。通常起動ではローカルだけこのファイルを読み込み、既存の環境変数を優先します。デモ有効化は別操作です。クラウドではVercelの環境変数を使用します。
+
+以下は実Geminiに架空の質問を1回送る試験です。応答201・DB保存・履歴の一致を確認し、UUIDで特定した試験行だけを削除します。実行結果は `docs/ai/test-results.md` に記録します。2026-11-27に1回の実送信で成功し、試験行を削除済みです。不要な再実行は避けてください。
+
+```powershell
+node --import tsx AI_Question/tests/ai-real.integration.ts --run-real
+```
+
+STEP 6で使用した模擬生成・専用ランナーはSTEP 7で削除しました。当時の実測は検証結果に履歴として残しています。異常系の自動テストは通信を差し替え、実APIの利用枠を消費しません。

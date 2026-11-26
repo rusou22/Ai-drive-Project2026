@@ -60,6 +60,12 @@ V2資料の構成図には番号付き文書名、個別プロンプトにはreq
 
 まずV1 STEP 7で、教材記載SDK・モデル候補を確認し、ユーザーのAPI利用条件とキー設定を確かめて実接続する。Q3の保存運用も実際の質問・回答の保存前に確認する。その後、V1の画面と必要な検証を整え、V2の3文書と実装をユーザー確認の区切りごとに進める。
 
+### 2026-11-27追記：STEP 7の状況
+
+本文の「未導入・未確認」は資料分析時点の記録。現在は公式資料でモデルを確認し、SDK 3.6.1を導入して実Serviceを実装済み。本人のAI Studioログインと無料枠表示を確認し、今回の試験行は確認後削除する指示も得た。キー設定ファイルが未確認のため実通信はまだ行っていない。V2開始条件は未達であり、画面の機能・デザインは既存計画を維持している。
+
+参照：[モデル公式資料](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)、[SDKの再試行設定](https://googleapis.github.io/js-genai/release_docs/interfaces/types.HttpRetryOptions.html)、[生成APIと自動継続](https://googleapis.github.io/js-genai/release_docs/classes/models.Models.html)。実SDKでの検証結果は[test-results.md](test-results.md)に記録した。
+
 STEP 6の実測は[検証結果](test-results.md)、現在の進捗は[チェックリスト](progress.md)を参照。
 
 ## 講師の完成例の扱い
@@ -67,3 +73,10 @@ STEP 6の実測は[検証結果](test-results.md)、現在の進捗は[チェッ
 ユーザー提供の[講師のAI質問ページ](https://ai-drive-project2026-coral.vercel.app/ai/)は閲覧のみ。2026-11-25にGETで200を確認し、タイトル「AI質問アシスタント」、TOP／TODO導線、質問入力・送信、最新回答、質問履歴のHTML上の構成を読んだ。検索用取得ツールでは開けなかったため通常のHTTP GETを利用した。JavaScript実行後の状態・画面の見た目・AI送信の動作は確認していない。
 
 ユーザーの「機能やデザインは現在の予定のまま」「あくまで例」を優先し、本制作の機能・デザイン・受入条件をこのページに合わせて変更しない。講師側への質問送信、DB書込み、設定変更は行っていない。
+
+
+### 2026-11-27 STEP 7完了時の更新
+
+2026-11-27 02:31 JST、実Gemini送信1回。providerStatus=200、appStatus=201、応答3751ms、回答「接続OK」。保存ID32・UTC作成日時2026-11-26T17:31:27.130ZのDTOとDB・履歴GETが完全一致。UUIDで特定した試験行1件を削除し、履歴件数0→0を確認。キー値の出力なし。
+
+本文中のキー設定待ち・実通信未実施は当時の状況。Q1の実接続、Q2の今回の無料枠利用、Q3の試験後削除を確認済み。V2の実Gemini前提を達成したが、次は承認を受けてV1 STEP 8の既存計画の画面を制作する。

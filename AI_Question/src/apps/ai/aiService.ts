@@ -1,15 +1,55 @@
+import { GoogleGenAI, type Fetch } from '@google/genai';
 import { AiError } from './aiError';
 
-export const MOCK_RESPONSE = '【STEP 6 模擬回答】これは保存処理を確認するための固定回答です。実際のAIは呼び出していません。';
+export const AI_TIMEOUT_MS = 30_000;
+export const AI_MAX_OUTPUT_TOKENS = 1024;
 
-export function assertLocalMockEnvironment(): void {
-  if (process.env.VERCEL !== undefined || process.env.NODE_ENV === 'production') {
-    throw new AiError('AI_NOT_CONFIGURED');
-  }
+interface GeminiOptions {
+  getConfig?: () => { apiKey?: string; model?: string };
+  fetch?: Fetch;
+  timeoutMs?: number;
 }
 
-// STEP 6専用。通常のindex.tsには接続せず、127.0.0.1限定ランナーからのみ使用する。
-export async function generateLocalMockAnswer(_prompt: string): Promise<string> {
-  assertLocalMockEnvironment();
-  return MOCK_RESPONSE;
+export function createGeminiAnswer(options: GeminiOptions = {}) {
+  return async (prompt: string): Promise<string> => {
+    const settings = (options.getConfig ?? (() => ({
+      apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL,
+    })))();
+    const apiKey = settings.apiKey?.trim();
+    const model = settings.model?.trim();
+    if (!apiKey || !model || !/^gemini-[a-z0-9.-]+$/.test(model)) throw new AiError('AI_NOT_CONFIGURED', 'ai');
+    const timeoutMs = options.timeoutMs ?? AI_TIMEOUT_MS;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // デモ制御・入力検証後にだけ初期化する。既定の再試行は使わない。
+      const client = new GoogleGenAI({ apiKey, enterprise: false, apiVersion: 'v1beta',
+        httpOptions: { timeout: timeoutMs, retryOptions: { attempts: 1 }, fetch: options.fetch } });
+      const deadline = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new AiError('AI_TIMEOUT', 'ai'));
+          controller.abort();
+        }, timeoutMs);
+      });
+      const generated = await Promise.race([client.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: { maxOutputTokens: AI_MAX_OUTPUT_TOKENS, candidateCount: 1,
+          automaticContinuation: false, abortSignal: controller.signal },
+      }), deadline]);
+      const response = generated.text?.trim();
+      if (!response) throw new AiError('AI_EMPTY_RESPONSE', 'ai');
+      return response;
+    } catch (error) {
+      if (error instanceof AiError) throw error;
+      const name = error instanceof Error ? error.name : '';
+      if (controller.signal.aborted || name === 'AbortError' || name === 'TimeoutError') {
+        throw new AiError('AI_TIMEOUT', 'ai');
+      }
+      // SDK生例外に含まれ得る認証・リクエスト情報を公開しない。
+      throw new AiError('AI_FAILED', 'ai');
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
 }

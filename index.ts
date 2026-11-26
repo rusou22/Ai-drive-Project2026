@@ -3,12 +3,19 @@ import path from 'path';
 import { pool, logDatabaseError } from './db';
 import { todoRouter } from './src/apps/todo/todoRouter';
 import { createAiRouter } from './AI_Question/src/apps/ai/aiRouter';
-import { createHistoryReader } from './AI_Question/src/apps/ai/aiModel';
+import { createHistoryReader, createHistoryWriter } from './AI_Question/src/apps/ai/aiModel';
+import { createGeminiAnswer } from './AI_Question/src/apps/ai/aiService';
+import { loadAiLocalEnvironment } from './AI_Question/src/apps/ai/aiConfig';
 
+loadAiLocalEnvironment();
 const app = express();
 const port: number = Number(process.env.PORT) || 3000;
 
-app.use('/api/ai', createAiRouter({ listHistory: createHistoryReader(() => pool.connect()) }));
+app.use('/api/ai', createAiRouter({
+  listHistory: createHistoryReader(() => pool.connect()),
+  saveHistory: createHistoryWriter(() => pool.connect()),
+  generateAnswer: createGeminiAnswer(),
+}));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(process.cwd(), 'public'), { redirect: false }));
 app.set('view engine', 'ejs');

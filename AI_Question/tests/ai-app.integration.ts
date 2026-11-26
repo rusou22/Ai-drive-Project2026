@@ -8,7 +8,8 @@ async function withApp(enabled: boolean, run: (base: string) => Promise<void>) {
   const port = enabled ? 3106 : 3105;
   const child = spawn(process.execPath, ['dist/index.js'], {
     cwd: process.cwd(), windowsHide: true,
-    env: { ...process.env, PORT: String(port), AI_DEMO_ENABLED: String(enabled) },
+    // 回帰試験で課金対象の実AIを呼ばない。空文字はローカル設定ファイルより優先される。
+    env: { ...process.env, PORT: String(port), AI_DEMO_ENABLED: String(enabled), GEMINI_API_KEY: '', GEMINI_MODEL: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';
