@@ -1,7 +1,7 @@
 # AIに質問するWebアプリ
 
 更新教材「20261104 AIに質問するWebアプリ (2).docx」に沿って進める制作物です。
-現在はSTEP 7の実Gemini接続・保存・履歴照合まで完了し、STEP 8への移行確認待ちです。各Stepはユーザーの確認を受けて1Stepずつ進めます。新規V2資料も確認済みで、V1の実Gemini接続が開始条件です。
+現在はSTEP 8の画面制作まで完了し、STEP 9の総合テストへの移行確認待ちです。各Stepはユーザーの確認を受けて1Stepずつ進めます。新規V2資料も確認済みで、V1の実Gemini接続が開始条件です。
 
 ## 作業場所
 
@@ -18,7 +18,7 @@
 - 履歴APIと両APIのデモ停止を実装し、Neonにai_qa_logsを追加しました。既存データを維持し、履歴は現在0件です。
 - 入力検証と保存処理を実装し、ローカル専用の固定回答で201・保存・再起動後の履歴一致を確認しました。試験用の1件は削除済みです。
 - `@google/genai@3.6.1` を導入し、実Geminiの生成処理を接続しました。モデルは教材の `gemini-3.5-flash-lite`。実Geminiから「接続OK」を取得し、201・DB・履歴の一致を確認済みです。試験行は削除しました。
-- 画面・V2実装は後続。push、公開設定変更は未実施です。
+- 質問画面は /ai/ で利用できます。V2実装は後続。push、公開設定変更は未実施です。
 
 [Stepごとの達成チェックリストと準備記録](docs/ai/progress.md)
 
@@ -46,7 +46,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-無効時はPOST `/api/ai/ask` とGET `/api/ai/history` が503／DEMO_DISABLEDです。ローカルで確認する場合だけ、起動前に同じPowerShellで `$env:AI_DEMO_ENABLED = 'true'` とします。履歴GETは200／success:true／itemsを返します。質問POSTは不正入力400、キー・モデル未設定なら503／AI_NOT_CONFIGUREDです。設定済みの場合は実Geminiを呼び、DB保存の完了後に201を返します。終了後はfalseへ戻してください。`/ai` の画面はSTEP 8で追加予定です。
+無効時はPOST `/api/ai/ask` とGET `/api/ai/history` が503／DEMO_DISABLEDです。ローカルで確認する場合だけ、起動前に同じPowerShellで `$env:AI_DEMO_ENABLED = 'true'` とします。履歴GETは200／success:true／itemsを返します。質問POSTは不正入力400、キー・モデル未設定なら503／AI_NOT_CONFIGUREDです。設定済みの場合は実Geminiを呼び、DB保存の完了後に201を返します。終了後はfalseへ戻してください。`/ai` の画面から質問と履歴を確認できます。
 
 試験用サーバー3105／3106は確認後に終了済み。ここに記載した起動手順は常駐起動済みという意味ではありません。DBのapplyは適用済みで、繰り返す必要はありません。検証コマンドと適用履歴は検証結果を参照してください。
 

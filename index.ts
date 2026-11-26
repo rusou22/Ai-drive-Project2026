@@ -17,6 +17,7 @@ app.use('/api/ai', createAiRouter({
   generateAnswer: createGeminiAnswer(),
 }));
 app.use(express.urlencoded({ extended: true }));
+app.use('/ai', express.static(path.join(process.cwd(), 'AI_Question/public/ai')));
 app.use(express.static(path.join(process.cwd(), 'public'), { redirect: false }));
 app.set('view engine', 'ejs');
 app.set('views', path.join(process.cwd(), 'views'));
