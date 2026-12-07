@@ -15,3 +15,8 @@
 |009|一覧・作成・入室・投稿・退出の経路を設計と照合|server→service/model→Neon、rooms.jsとconversation.jsの分担を確認|
 
 期限テストは専用スキーマの終了時刻を現在に変更した。実時間の60分待機は行っていない。Vercelの別インスタンスへの割当はローカル試験から判定できないため未実施。
+
+
+## Vercel Previewでの実測
+
+2026-12-07 18:52 JST、コミット d7e0e8d の[認証付きPreview](https://ai-drive-project2026-gp5c3by2b-suwa-so-s-projects.vercel.app/chat/v2/)で2分の検証ルームを作成。0/5席の表示から入室し、WebSocket接続後の投稿が1行表示された。同じタブを再読み込みすると再接続し、同じ投稿1件が履歴に残った。明示退出で一覧に戻った。未ログインのHTTPアクセスは認証先への302。Vercelで接続先インスタンスが異なることの識別は未実施。ローカルの同時操作試験は上表を参照。
