@@ -2,6 +2,17 @@
 
 授業用の Express + TypeScript + EJS サイトです。
 
+## 講義提出物（AI・chat）
+
+|課題|操作画面|設計・検証記録|
+|---|---|---|
+|AI 質問|/ai/|[要件と設計](AI_Question/README.md) · [実Geminiの回答・保存と必須テスト](AI_Question/docs/ai/test-results.md)|
+|AI 会話 V2|/ai/v2/|[要件・設計・実装手順・結果](AI_Question/docs/ai/v2/)|
+|chat 全体|/chat|[使い方・定員・検証](docs/chat/README.md)|
+|chat ルーム V2|/chat/v2/|[要件](docs/chat_v2/01_requirements.md) · [設計](docs/chat_v2/02_design.md) · [実装手順](docs/chat_v2/03_implementation_plan.md) · [実測結果](docs/chat_v2/04_test_results.md)|
+
+ローカルで利用するには、Node 24で npm ci、授業用NeonのDATABASE_URLを設定し、[chat用SQL](sql/chat/040_chat.sql) と [AI V2用SQL](AI_Question/sql/ai/040_create_ai_conversations.sql) を適用して npm run build、npm start を実行する。AI用のキー設定は[AIの手順](AI_Question/README.md)を参照。AI会話V2はローカル評価。chatのPreviewは同じNeon内の専用スキーマ chat_preview に接続する。ProductionのチャットAPIは初期状態で停止。
+
 ## 公開サイト
 
 https://ai-drive-project2026-flax.vercel.app/

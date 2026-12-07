@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIに質問する</title><link rel="stylesheet" href="/ai/style.css"><script defer src="/ai/app.js"></script>
+</head><body><main>
+<nav aria-label="サイト内"><a href="/">トップ</a><a href="/todo">TODOリスト</a><a href="/ai/v2/">会話を続ける</a></nav>
+<h1>AIに質問する</h1>
+<p>質問と回答は共有の履歴に保存されます。個人情報や秘密は入力しないでください。</p>
+<section><form id="form"><label for="prompt">質問</label>
+<textarea id="prompt" rows="5" aria-describedby="count" placeholder="質問を入力してください" disabled></textarea>
+<div class="actions"><small id="count">0 / 2,000文字</small><button id="send" disabled>質問を送る</button></div>
+</form><p id="status" role="status"></p></section>
+<section><h2>最新の回答</h2><p id="answer">送信した質問への回答がここに表示されます。</p></section>
+<section><h2>質問履歴 <small>最新20件</small></h2><p id="historyStatus" role="status">履歴を読み込んでいます。</p><ol id="history"></ol></section>
+</main></body></html>

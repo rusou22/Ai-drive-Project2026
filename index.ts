@@ -1,12 +1,31 @@
 import express, { Request, Response } from 'express';
 import path from 'path';
+import { createServer } from 'node:http';
+import { attachChat } from './src/apps/chat_v2/server';
 import { pool, logDatabaseError } from './db';
 import { todoRouter } from './src/apps/todo/todoRouter';
+import { createAiRouter } from './AI_Question/src/apps/ai/aiRouter';
+import { createHistoryReader, createHistoryWriter } from './AI_Question/src/apps/ai/aiModel';
+import { createGeminiAnswer } from './AI_Question/src/apps/ai/aiService';
+import { conversationRouter } from './AI_Question/src/apps/ai/v2/conversations';
+import { loadAiLocalEnvironment } from './AI_Question/src/apps/ai/aiConfig';
 
+loadAiLocalEnvironment();
 const app = express();
+const server = createServer(app);
+attachChat(app, server);
 const port: number = Number(process.env.PORT) || 3000;
 
+app.use('/api/ai/v2', conversationRouter());
+app.use('/api/ai', createAiRouter({
+  listHistory: createHistoryReader(() => pool.connect()),
+  saveHistory: createHistoryWriter(() => pool.connect()),
+  generateAnswer: createGeminiAnswer(),
+}));
 app.use(express.urlencoded({ extended: true }));
+app.use('/ai', express.static(path.join(process.cwd(), 'AI_Question/public/ai')));
+app.get('/chat', (_req,res)=>res.render('chat/index'));
+app.use('/chat', express.static(path.join(process.cwd(), 'public/chat')));
 app.use(express.static(path.join(process.cwd(), 'public'), { redirect: false }));
 app.set('view engine', 'ejs');
 app.set('views', path.join(process.cwd(), 'views'));
@@ -47,6 +66,8 @@ app.get('/db-sample', async (_req: Request, res: Response): Promise<void> => {
   }
 });
 
-app.listen(port, (): void => {
+export default server;
+
+if (!process.env.VERCEL) server.listen(port, (): void => {
   console.log(`Server started: http://localhost:${port}`);
 });
