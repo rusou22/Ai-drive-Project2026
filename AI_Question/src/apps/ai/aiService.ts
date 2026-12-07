@@ -11,7 +11,7 @@ interface GeminiOptions {
 }
 
 export function createGeminiAnswer(options: GeminiOptions = {}) {
-  return async (prompt: string): Promise<string> => {
+  return async (prompt: string, previous: {prompt:string;response:string}[] = []): Promise<string> => {
     const settings = (options.getConfig ?? (() => ({
       apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL,
     })))();
@@ -33,7 +33,10 @@ export function createGeminiAnswer(options: GeminiOptions = {}) {
       });
       const generated = await Promise.race([client.models.generateContent({
         model,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        contents: [...previous.slice(-5).flatMap(turn => [
+          { role: 'user', parts: [{ text: turn.prompt }] },
+          { role: 'model', parts: [{ text: turn.response }] },
+        ]), { role: 'user', parts: [{ text: prompt }] }],
         config: { maxOutputTokens: AI_MAX_OUTPUT_TOKENS, candidateCount: 1,
           automaticContinuation: false, abortSignal: controller.signal },
       }), deadline]);

@@ -12,7 +12,7 @@ export function historyController(listHistory: AiDependencies['listHistory']) {
   };
 }
 
-function validatedPrompt(body: unknown): string {
+export function validatedPrompt(body: unknown): string {
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       !('prompt' in body) || typeof body.prompt !== 'string') throw new AiError('INVALID_PROMPT');
   const prompt = body.prompt.trim();

@@ -1,4 +1,6 @@
 const errors = {
+  INVALID_TITLE: [400, '会話名は1〜50文字で入力してください。'],
+  INVALID_ID: [400, '会話IDを確認してください。'],
   DEMO_DISABLED: [503, '現在AI機能は停止中です。'],
   AI_NOT_CONFIGURED: [503, '現在AI機能を利用できません。'],
   INVALID_PROMPT: [400, '質問は前後の空白を除いて1〜2,000文字で入力してください。'],
